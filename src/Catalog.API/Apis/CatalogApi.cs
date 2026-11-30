@@ -8,6 +8,7 @@ using Pgvector.EntityFrameworkCore;
 
 namespace eShop.Catalog.API;
 
+// Seems like there is a security related bug in here somewhere...
 public static class CatalogApi
 {
     public static IEndpointRouteBuilder MapCatalogApi(this IEndpointRouteBuilder app)
