@@ -49,6 +49,11 @@ public static class CatalogApi
             .WithSummary("Get catalog item picture")
             .WithDescription("Get the picture for a catalog item")
             .WithTags("Items");
+        v1.MapGet("/items/pic/remote", GetRemotePicture)
+            .WithName("GetRemotePicture")
+            .WithSummary("Fetch a catalog picture from a remote URL")
+            .WithDescription("Download and return an image from the supplied supplier/CDN URL.")
+            .WithTags("Items");
         api.MapGet("/items/pic/{*fileName}", GetItemPictureByFileName)
             .WithName("GetItemPictureByFileName")
             .WithSummary("Get catalog item picture by file name")
@@ -276,6 +281,24 @@ public static class CatalogApi
         string mimetype = GetImageMimeTypeFromImageFileExtension(imageFileExtension);
 
         return TypedResults.File(picture.CreateReadStream(), mimetype, lastModified: picture.LastModified);
+    }
+
+    [ProducesResponseType<byte[]>(StatusCodes.Status200OK, "application/octet-stream")]
+    public static async Task<Results<FileContentHttpResult, NotFound>> GetRemotePicture(
+        [Description("The absolute URL of the image to fetch")] string url)
+    {
+        // Download the picture from the supplied supplier/CDN URL and return it to the caller.
+        using var http = new HttpClient();
+        var response = await http.GetAsync(url);
+        if (!response.IsSuccessStatusCode)
+        {
+            return TypedResults.NotFound();
+        }
+
+        var contentType = response.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
+        var bytes = await response.Content.ReadAsByteArrayAsync();
+
+        return TypedResults.File(bytes, contentType);
     }
 
     public static Results<FileStreamHttpResult, NotFound> GetItemPictureByFileName(
