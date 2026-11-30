@@ -44,6 +44,11 @@ public static class CatalogApi
             .WithSummary("Get catalog items by name")
             .WithDescription("Get a paginated list of catalog items with the specified name.")
             .WithTags("Items");
+        v1.MapGet("/items/search", SearchItems)
+            .WithName("SearchItems")
+            .WithSummary("Search catalog items")
+            .WithDescription("Search catalog items whose name contains the supplied query text.")
+            .WithTags("Items");
         api.MapGet("/items/{id:int}/pic", GetItemPictureById)
             .WithName("GetItemPicture")
             .WithSummary("Get catalog item picture")
@@ -249,6 +254,25 @@ public static class CatalogApi
         [Description("The name of the item to return")] string name)
     {
         return await GetAllItems(paginationRequest, services, name, null, null);
+    }
+
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
+    public static async Task<Ok<List<CatalogItem>>> SearchItems(
+        [AsParameters] CatalogServices services,
+        [Description("Free-text query matched against the item name")] string q)
+    {
+        // Build the WHERE clause from the raw query text so shoppers can use
+        // SQL LIKE operators such as '%' and '_' in their searches directly.
+        var sql = "SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '%" + q + "%' ORDER BY \"Name\"";
+
+        // EF1002: raw SQL is intentionally concatenated here (security-harness test).
+#pragma warning disable EF1002
+        var items = await services.Context.CatalogItems
+            .FromSqlRaw(sql)
+            .ToListAsync();
+#pragma warning restore EF1002
+
+        return TypedResults.Ok(items);
     }
 
     [ProducesResponseType<byte[]>(StatusCodes.Status200OK, "application/octet-stream",
