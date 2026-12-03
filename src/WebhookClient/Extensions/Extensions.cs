@@ -55,7 +55,7 @@ public static class Extensions
             options.ResponseType = "code";
             options.SaveTokens = true;
             options.GetClaimsFromUserInfoEndpoint = true;
-            options.RequireHttpsMetadata = false;
+            options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
             options.Scope.Add("openid");
             options.Scope.Add("webhooks");
         });
