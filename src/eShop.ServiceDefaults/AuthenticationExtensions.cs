@@ -11,6 +11,7 @@ public static class AuthenticationExtensions
     {
         var services = builder.Services;
         var configuration = builder.Configuration;
+        var isDevelopment = builder.Environment.IsDevelopment();
 
         // {
         //   "Identity": {
@@ -36,7 +37,8 @@ public static class AuthenticationExtensions
             var audience = identitySection.GetRequiredValue("Audience");
 
             options.Authority = identityUrl;
-            options.RequireHttpsMetadata = false;
+            // Plain HTTP metadata is only allowed in Development (e.g. http://identity under Aspire).
+            options.RequireHttpsMetadata = !isDevelopment;
             options.Audience = audience;
             
 #if DEBUG
