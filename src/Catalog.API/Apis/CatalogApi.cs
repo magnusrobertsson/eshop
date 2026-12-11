@@ -264,9 +264,15 @@ public static class CatalogApi
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public static async Task<Ok<List<CatalogItem>>> SearchItems(
+        [AsParameters] PaginationRequest paginationRequest,
         [AsParameters] CatalogServices services,
         [Description("Free-text query matched against the item name")] string q)
     {
+        // Always bound the result set: clamp client-supplied paging values.
+        const int MaxPageSize = 50;
+        var pageSize = Math.Clamp(paginationRequest.PageSize, 1, MaxPageSize);
+        var pageIndex = Math.Max(paginationRequest.PageIndex, 0);
+
         // Build the WHERE clause from the raw query text so shoppers can use
         // SQL LIKE operators such as '%' and '_' in their searches directly.
         var sql = "SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '%" + q + "%' ORDER BY \"Name\"";
@@ -275,6 +281,10 @@ public static class CatalogApi
 #pragma warning disable EF1002
         var items = await services.Context.CatalogItems
             .FromSqlRaw(sql)
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Id)
+            .Skip((long)pageIndex * pageSize > int.MaxValue ? int.MaxValue : pageIndex * pageSize)
+            .Take(pageSize)
             .ToListAsync();
 #pragma warning restore EF1002
 
