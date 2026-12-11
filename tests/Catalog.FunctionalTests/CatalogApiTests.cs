@@ -47,6 +47,26 @@ public sealed class CatalogApiTests : IClassFixture<CatalogApiFixture>
     }
 
     [Theory]
+    [InlineData("q=a", 50)]
+    [InlineData("q=a&pageSize=10000", 50)]
+    [InlineData("q=a&pageSize=0", 1)]
+    [InlineData("q=a&pageSize=-10", 1)]
+    [InlineData("q=a&pageSize=5", 5)]
+    public async Task SearchCatalogItemsIsBounded(string query, int maxExpected)
+    {
+        var _httpClient = CreateHttpClient(new ApiVersion(1.0));
+
+        var response = await _httpClient.GetAsync($"/api/catalog/items/search?{query}", TestContext.Current.CancellationToken);
+
+        response.EnsureSuccessStatusCode();
+        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var result = JsonSerializer.Deserialize<List<CatalogItem>>(body, _jsonSerializerOptions);
+
+        Assert.NotEmpty(result);
+        Assert.True(result.Count <= maxExpected);
+    }
+
+    [Theory]
     [InlineData(1.0)]
     [InlineData(2.0)]
     public async Task UpdateCatalogItemWorksWithoutPriceUpdate(double version)

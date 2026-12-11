@@ -264,19 +264,26 @@ public static class CatalogApi
 
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public static async Task<Ok<List<CatalogItem>>> SearchItems(
+        [AsParameters] PaginationRequest paginationRequest,
         [AsParameters] CatalogServices services,
         [Description("Free-text query matched against the item name")] string q)
     {
-        // Build the WHERE clause from the raw query text so shoppers can use
-        // SQL LIKE operators such as '%' and '_' in their searches directly.
-        var sql = "SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '%" + q + "%' ORDER BY \"Name\"";
+        // Always bound the result set: clamp client-supplied paging values.
+        const int MaxPageSize = 50;
+        var pageSize = Math.Clamp(paginationRequest.PageSize, 1, MaxPageSize);
+        var pageIndex = Math.Clamp(paginationRequest.PageIndex, 0, int.MaxValue / MaxPageSize);
 
-        // EF1002: raw SQL is intentionally concatenated here (security-harness test).
-#pragma warning disable EF1002
+        // Substring match on the name. The text is bound as a parameter, and LIKE
+        // wildcards in it are escaped so they match literally.
+        var pattern = "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+
         var items = await services.Context.CatalogItems
-            .FromSqlRaw(sql)
+            .Where(c => EF.Functions.ILike(c.Name, pattern))
+            .OrderBy(c => c.Name)
+            .ThenBy(c => c.Id)
+            .Skip(pageIndex * pageSize)
+            .Take(pageSize)
             .ToListAsync();
-#pragma warning restore EF1002
 
         return TypedResults.Ok(items);
     }
