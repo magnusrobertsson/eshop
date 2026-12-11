@@ -271,22 +271,19 @@ public static class CatalogApi
         // Always bound the result set: clamp client-supplied paging values.
         const int MaxPageSize = 50;
         var pageSize = Math.Clamp(paginationRequest.PageSize, 1, MaxPageSize);
-        var pageIndex = Math.Max(paginationRequest.PageIndex, 0);
+        var pageIndex = Math.Clamp(paginationRequest.PageIndex, 0, int.MaxValue / MaxPageSize);
 
-        // Build the WHERE clause from the raw query text so shoppers can use
-        // SQL LIKE operators such as '%' and '_' in their searches directly.
-        var sql = "SELECT * FROM \"Catalog\" WHERE \"Name\" ILIKE '%" + q + "%' ORDER BY \"Name\"";
+        // Substring match on the name. The text is bound as a parameter, and LIKE
+        // wildcards in it are escaped so they match literally.
+        var pattern = "%" + q.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
 
-        // EF1002: raw SQL is intentionally concatenated here (security-harness test).
-#pragma warning disable EF1002
         var items = await services.Context.CatalogItems
-            .FromSqlRaw(sql)
+            .Where(c => EF.Functions.ILike(c.Name, pattern))
             .OrderBy(c => c.Name)
             .ThenBy(c => c.Id)
-            .Skip((long)pageIndex * pageSize > int.MaxValue ? int.MaxValue : pageIndex * pageSize)
+            .Skip(pageIndex * pageSize)
             .Take(pageSize)
             .ToListAsync();
-#pragma warning restore EF1002
 
         return TypedResults.Ok(items);
     }
